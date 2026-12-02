@@ -11,6 +11,9 @@ Each folder holds its notebooks together with the data they produce, so the resu
 ```
 .
 ├── README.md
+├── requirements.txt                            # Python packages for the notebooks, with exact versions
+├── .env.example                                # template for .env (Groq API key)
+├── .gitignore                                  # keeps .env and the trained models out of Git
 ├── .streamlit/
 │   └── config.toml                             # website theme (colors and fonts)
 ├── Data Scraping/
@@ -92,13 +95,29 @@ Each folder holds its notebooks together with the data they produce, so the resu
     └── requirements.txt                        # packages for the website
 ```
 
-## ⚙️ Before you run
+## ⚙️ Installation
 
-- This repository stores its `.csv` and `.ipynb` files with Git LFS. Install Git LFS before cloning (`git lfs install`), otherwise those files come down as small pointer files instead of their real content.
-- Use Python 3.10 with Jupyter (for example in VS Code). The notebooks use relative paths, so each notebook must run from its own folder, which is the default in VS Code and Jupyter.
-- **CODE 4** and **CODE 10** call an LLM through the Groq API, so they need a Groq API key. The key is not included in this repository. Create a `.env` file next to this `README.md` with one line, `GROQ_API_KEY=your_key`, and never commit it. CODE 10 only uses the key for products that don't have a summary yet, so with the complete `ai_summary.csv` in this repository it runs without one.
+1. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. This repository stores its `.csv` and `.ipynb` files with Git LFS, so without it those files come down as small pointer files instead of their real content.
+2. Install Python 3.10 (the notebooks were run with Python 3.10.11) and create a virtual environment in the repository folder, for example `py -3.10 -m venv .venv`, then activate it with `.venv\Scripts\activate` on Windows.
+3. Install PyTorch first, from the build that matches your GPU. CODE 8B was trained with PyTorch 2.7.1 for CUDA 11.8 on a GeForce GTX 1650: `python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118`. RTX 50-series GPUs need the CUDA 12.8 build, so replace `cu118` with `cu128`. A plain `pip install torch` on Windows installs the CPU build, which is too slow for training.
+4. Install the other packages with the exact versions used in this research: `python -m pip install -r requirements.txt`.
+5. Copy `.env.example` to a new file named `.env` next to this `README.md`, then fill in your own Groq API key. Only CODE 4 and CODE 10 need it, and CODE 10 only uses it for products that don't have a summary yet, so with the complete `ai_summary.csv` in this repository it runs without one. `.env` is listed in `.gitignore`, so it is never committed.
+6. Open the notebooks with Jupyter (for example in VS Code) and choose the Python of the virtual environment as the kernel. The notebooks use relative paths, so each notebook must run from its own folder, which is the default in VS Code and Jupyter.
+
+A few notebooks need more than that:
+
 - **CODE 8A** downloads the IndoSBERT model (`firqaaa/indo-sentence-bert-base`) from Hugging Face and the NLTK `punkt` data on its first run, so it needs an internet connection the first time.
-- **CODE 8B** downloads IndoBERT (`indolem/indobert-base-uncased`) from Hugging Face on its first run, so it also needs an internet connection the first time. It trains on an NVIDIA GPU (on the CPU it would take days), which needs the CUDA build of PyTorch: a plain `pip install torch` on Windows installs the CPU build. RTX 50-series GPUs need a build for CUDA 12.8 or newer: `pip install --upgrade torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128`. The trained models are saved in `Sentiment Classification/models/` (about 440 MB each) and are not included in this repository.
+- **CODE 8B** downloads IndoBERT (`indolem/indobert-base-uncased`) from Hugging Face on its first run, so it also needs an internet connection the first time. It trains on an NVIDIA GPU (on the CPU it would take days). The trained models are saved in `Sentiment Classification/models/` (about 440 MB each). They are listed in `.gitignore` and are not included in this repository.
+- **The website** has its own `Website/requirements.txt`, explained under Website in the run order below.
+
+## 🔁 Reproducibility
+
+- **Versions.** `requirements.txt` pins the version of every package that the notebooks import, taken from the environment that ran them. PyTorch is pinned to 2.7.1, the version used to train CODE 8B, so install its CUDA build first as described in step 3.
+- **Random seed.** Every random step uses `RANDOM_SEED = 42`, set in the config cell of its notebook. CODE 7B uses it to choose the 70% sample of reviews to label and to split that sample into the shared and individual parts. CODE 8B uses it for the train, validation, and test split, the order of the training data, and the initial weights of the classification layer. CODE 9 uses it to choose the example reviews. Change the value there to rerun with another seed.
+- **Steps that can differ when rerun.** CODE 3 detects the language of the descriptions and reviews with `langdetect`, which is randomized and has no fixed seed, so a rerun can classify a few borderline texts differently. The cleaned data used in the thesis is saved in `data_after_cleaning/` and the translated data in `data_after_translated/`, and every later step reads those files. CODE 4 and CODE 10 call an LLM, and even with temperature 0 its answer can change between calls, so the later steps read their saved outputs. CODE 8B trains on a GPU, where some operations are not fully deterministic, so a rerun with the same seed can still differ slightly in the last decimals.
+- **Checking the reported results.** Every notebook saves its output, so any step can be rerun on its own from the saved files of the steps before it. CODE 8A, CODE 9, and the checks of CODE 10 run on a CPU and don't train anything. CODE 8B has to train again to recreate the models, which takes about 9.4 hours for all 18 combinations on a GeForce GTX 1650.
+- **Experiment log.** Every training run of CODE 8B, including the two that failed, is recorded in `Sentiment Classification/data_after_sentiment_classification/`. `tuning_results.csv` has one row per run (stage, learning rate, batch size, best epoch, validation macro-F1, and training minutes), and `training_history.csv` has the train loss and validation macro-F1 of every epoch. The two scenarios of CODE 8A are in `Claim Verification/data_after_claim_verification/evaluation_metrics.csv`.
+- **Folder layout.** Instead of separate `data/`, `notebooks/`, and `outputs/` folders, each step keeps its notebooks and outputs together. The raw data is in `Data Scraping/`, the output of every step is in its `data_after_*` folder, the trained models go to `Sentiment Classification/models/`, and the website code is in `Website/`.
 
 ## ▶️ Run order
 

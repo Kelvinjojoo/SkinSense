@@ -1,0 +1,13 @@
+# Secrets: the real API key stays only on your own computer
+.env
+.streamlit/secrets.toml
+
+# Trained models of CODE 8B (about 440 MB each, too big for the repository)
+Sentiment Classification/models/
+Sentiment Classification/trial_run/
+
+# Python and Jupyter files
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
